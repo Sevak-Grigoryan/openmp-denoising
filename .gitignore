@@ -1,0 +1,25 @@
+# Visual Studio / VS Code
+.vs/
+.vscode/
+*.user
+*.suo
+
+# Build output (rebuild with denoising/build.bat or CMake)
+build/
+out/
+*.obj
+*.exe
+*.pdb
+*.ilk
+
+# Generated results: keep only the figures (shown in the README)
+denoising/results/*
+!denoising/results/figures/
+
+# Python
+__pycache__/
+*.pyc
+
+# OS
+.DS_Store
+Thumbs.db
