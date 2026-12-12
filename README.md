@@ -1,138 +1,138 @@
-# OpenMP նախագծերի գաղափարներ
+# OpenMP project ideas
 
-> **Պատրաստ նախագիծ.** [denoising/](denoising/README.md)՝ պատկերների աղմուկի զուգահեռ հեռացում։
+> **Finished project:** [denoising/](denoising/README.md), parallel image denoising.
 
-OpenMP-ի ամենանոր ստանդարտը **6.0-ն է (նոյեմբեր, 2024)**։ Լավ նախագիծը չի սահմանափակվում ցիկլի վրա
-`#pragma omp parallel for` դնելով։ Այն օգտագործում է **ժամանակակից** հնարավորությունները և **չափում է արագացումը** (1, 2, 4, 8… հոսք)։
+The newest OpenMP standard is **6.0 (November 2024)**. A good project does more than put
+`#pragma omp parallel for` on a loop. It uses **modern** features and **measures the speedup** (1, 2, 4, 8… threads).
 
 ---
 
-## OpenMP-ի ժամանակակից հնարավորություններ, որոնք արժե ցույց տալ
+## Modern OpenMP features worth showing
 
-| Հնարավորություն | Տարբերակ | Ինչ է անում |
+| Feature | Version | What it does |
 |---|---|---|
-| `task` + `depend(in/out/inout)` | 4.0+ | Կառուցում է առաջադրանքների (task) գրաֆ, որը կատարվում է ըստ տվյալների կախվածությունների |
-| `taskloop`, `task_reduction`, `in_reduction` | 4.5 / 5.0 | Առաջադրանքներով կառուցված ցիկլեր և ռեդուկցիաներ |
-| `taskgraph` | **6.0** | Մեկ անգամ գրանցում է առաջադրանքների գրաֆը և էժան կրկնում այն |
-| `simd`, `declare simd` | 4.0 | Վեկտորացնում է ցիկլերը (AVX և նմանատիպ) |
-| `target`, `teams`, `distribute`, `map` | 4.0–5.x | Կոդը կատարում է **GPU**-ի (վիդեոքարտի) վրա |
-| `loop` կոնստրուկցիա | 5.0 | Թույլ է տալիս կոմպիլյատորին ընտրել, թե ինչպես զուգահեռացնել ցիկլը |
-| `scan` (`inclusive`/`exclusive`) | 5.0 | Զուգահեռ նախածանցային գումար (prefix sum) |
-| `detach` | 5.0 | Առաջադրանքներ, որոնք ավարտվում են ասինխրոն իրադարձությամբ |
-| `metadirective`, `declare variant` | 5.0 | Կոմպիլյացիայի ժամանակ ընտրում է տարբեր կոդ CPU-ի կամ GPU-ի համար |
-| `masked`, `error`, `assume`, `interop` | 5.1 | Նոր օժանդակ կոնստրուկցիաներ |
-| `tile`, `unroll` | 5.1 | Ցիկլերի ձևափոխություններ |
-| `reverse`, `interchange` և այլ նոր ձևափոխություններ | **6.0** | Ցիկլերի լրացուցիչ ձևափոխություններ |
-| `induction` դրույթ, free-agent հոսքեր | **6.0** | Առաջադրանքների և ցիկլերի նոր հնարավորություններ |
+| `task` + `depend(in/out/inout)` | 4.0+ | Builds a task graph that runs according to data dependencies |
+| `taskloop`, `task_reduction`, `in_reduction` | 4.5 / 5.0 | Loops and reductions built from tasks |
+| `taskgraph` | **6.0** | Records a task graph once and replays it cheaply |
+| `simd`, `declare simd` | 4.0 | Vectorizes loops (AVX and similar) |
+| `target`, `teams`, `distribute`, `map` | 4.0–5.x | Runs code on the **GPU** |
+| `loop` construct | 5.0 | Lets the compiler choose how to parallelize a loop |
+| `scan` (`inclusive`/`exclusive`) | 5.0 | Parallel prefix sum |
+| `detach` | 5.0 | Tasks that complete on an asynchronous event |
+| `metadirective`, `declare variant` | 5.0 | Picks different code for CPU or GPU at compile time |
+| `masked`, `error`, `assume`, `interop` | 5.1 | New helper constructs |
+| `tile`, `unroll` | 5.1 | Loop transformations |
+| `reverse`, `interchange` and other new transformations | **6.0** | More loop transformations |
+| `induction` clause, free-agent threads | **6.0** | New task and loop features |
 
-> Կոմպիլյատորները 6.0-ն դեռ մասամբ են աջակցում։ **GCC 14/15**-ը, **Clang/LLVM 18+**-ը և **Intel icx**-ը ծածկում են 5.x-ի մեծ մասը։
-> Նախքան 6.0-ի որևէ հնարավորության վրա հենվելը՝ ստուգեք ձեր կոմպիլյատորի OpenMP աջակցության էջը։
-
----
-
-## Առաջարկվող նախագծեր (ամենահետաքրքիրից սկսած)
-
-### 1. Զուգահեռ ray tracer (ճառագայթների հետագծում) ⭐ լավագույնը ցուցադրման համար
-Ստեղծում է 3D տեսարանի պատկեր (գնդեր, ստվերներ, անդրադարձումներ)։
-- `parallel for schedule(dynamic)`. համեմատեք `static`-ի հետ, քանի որ որոշ պիքսելներ ավելի «թանկ» են։
-- `simd` վեկտորային մաթեմատիկայի համար։
-- **Լրացուցիչ.** `target teams distribute` GPU-ի վրա, հետո համեմատեք CPU-ն և GPU-ն։
-- **Արդյունք.** գեղեցիկ պատկերներ և արագացման գրաֆիկ։
-
-### 2. N-մարմինների գրավիտացիոն սիմուլյացիա (մոլորակներ կամ գալակտիկաներ)
-- O(N²) ուժերի հաշվարկ `parallel for` + `simd`-ով։
-- Համեմատեք CPU տարբերակը `target` (GPU) տարբերակի հետ։
-- **Լրացուցիչ.** Barnes–Hut ծառ **առաջադրանքներով** (ծառի ռեկուրսիվ կառուցում)։
-
-### 3. «Կյանք» խաղ (Game of Life) / ջերմության դիֆուզիա (stencil)
-- 2D ցանցի թարմացում `collapse(2)`, `tile` և `simd`-ով։
-- Չափեք քեշի ազդեցությունը տարբեր tile չափերով։
-- Հեշտ է ցուցադրել որպես անիմացիա։
-
-### 4. Առաջադրանքների վրա հիմնված զուգահեռ ալգորիթմների գրադարան
-- Զուգահեռ **merge sort** և **quicksort**՝ `task`-ով և խորության սահմանով (cutoff)։
-- Զուգահեռ **նախածանցային գումար** `scan`-ով։
-- Զուգահեռ **BFS** գրաֆում։
-- Համեմատեք `std::sort`-ի հետ։
-
-### 5. Բլոկային Cholesky / LU վերլուծություն՝ առաջադրանքների կախվածություններով ⭐ ցույց է տալիս ժամանակակից հնարավորությունները
-- Մատրիցի յուրաքանչյուր բլոկ դառնում է առաջադրանք՝ `depend(in:…) depend(out:…)`-ով։
-- Ցույց է տալիս, թե ինչպես է աշխատում կախվածությունների գրաֆով (DAG) պլանավորումը, նույն մոդելը, որն օգտագործում են PLASMA-ի նման գրադարանները։
-- **Լրացուցիչ.** օգտագործեք `taskgraph` (6.0)՝ գրաֆը կրկնելու համար, և համեմատեք։
-
-### 6. Մանդելբրոտի / Ժյուլիայի ֆրակտալներ
-- Պարզ է, բայց շատ լավ ցույց է տալիս **բեռի անհավասար բաշխումը**. համեմատեք `static`, `dynamic` և `guided`։
-- Լավ նախագիծ սկսելու համար։
-
-### 7. Պատկերների մշակման խողովակաշար (pipeline)
-- Լղոզում (blur), եզրերի հայտնաբերում (Sobel), հիստոգրամի հավասարեցում։
-- `reduction` հիստոգրամի համար, `simd` ֆիլտրերի համար, առաջադրանքներ՝ մի քանի պատկերի խողովակաշարի համար։
-
-### 8. Մոնտե Կառլոյի սիմուլյացիա (π, օպցիոնների գնահատում, մասնիկների տեղափոխում)
-- Հոսքերի համար անվտանգ պատահական թվեր (յուրաքանչյուր հոսքին՝ իր գեներատորը)։
-- `reduction`, թույլ և ուժեղ մասշտաբայնություն (weak/strong scaling)։
+> Compilers support 6.0 only partly. **GCC 14/15**, **Clang/LLVM 18+** and **Intel icx** cover most of 5.x.
+> Check your compiler's OpenMP support page before relying on a 6.0 feature.
 
 ---
 
-## Մեքենայական ուսուցման (ML) նախագծեր OpenMP-ով
+## Suggested projects (most interesting first)
 
-ML-ում հաշվարկների մեծ մասը մատրիցային բազմապատկում և նույն գործողությունը շատ տվյալների վրա կրկնելն է, ուստի այն շատ լավ է զուգահեռացվում։
+### 1. Parallel ray tracer (best for a demo)
+Renders a 3D scene (spheres, shadows, reflections).
+- `parallel for schedule(dynamic)`: compare with `static`, because some pixels are more "expensive".
+- `simd` for the vector math.
+- **Extra:** `target teams distribute` on the GPU, then compare CPU and GPU.
+- **Result:** nice images and a speedup chart.
 
-### ML-1. Նեյրոնային ցանց զրոյից C/C++-ով (MNIST թվերի ճանաչում) ⭐ լավագույն ընտրությունը
-- Բազմաշերտ պերցեպտրոն (MLP)՝ forward pass, backpropagation, SGD։
-- Մատրիցային բազմապատկում `parallel for collapse(2)` + `simd`-ով։
-- Batch-ի նմուշները բաշխվում են հոսքերի միջև, իսկ գրադիենտները գումարվում են `reduction`-ով։
-- **Արդյունք.** ճշտության (accuracy) գրաֆիկ և ուսուցման ժամանակի արագացում 1–N հոսքերի համար։
-- **Լրացուցիչ.** `target` GPU-ի վրա։
+### 2. N-body gravity simulation (planets or galaxies)
+- O(N²) force computation with `parallel for` + `simd`.
+- Compare the CPU version with the `target` (GPU) version.
+- **Extra:** a Barnes–Hut tree built recursively with **tasks**.
 
-### ML-2. Փոքր Transformer / GPT մոդելի inference C-ով ⭐ ամենաարդիական թեման
-- Փոքր լեզվական մոդելի (մի քանի միլիոն պարամետր) տեքստի գեներացիա։
-- Զուգահեռացրեք matmul-ը և attention-ի «գլուխները» (heads)։
-- Չափեք **tokens/sec**-ը 1, 2, 4, 8 հոսքերի դեպքում։
-- Այս մոտեցումը իրական օրինակ ունի բաց կոդով նախագծերում, որոնք ցույց են տալիս, որ պարզ C + OpenMP-ն բավարար է փոքր LLM-ներ աշխատեցնելու համար։
+### 3. Game of Life / heat diffusion (stencil)
+- 2D grid update with `collapse(2)`, `tile` and `simd`.
+- Measure the cache effect with different tile sizes.
+- Easy to show as an animation.
 
-### ML-3. Մատրիցային բազմապատկման (GEMM) օպտիմիզացիա
-- Սա ամբողջ ML-ի «սիրտն» է։
-- Քայլ առ քայլ. պարզ տարբերակ → ցիկլերի վերադասավորում → բլոկավորում (`tile`) → `simd` → OpenMP։
-- Համեմատեք OpenBLAS-ի հետ և հաշվեք GFLOPS։
+### 4. Library of task-based parallel algorithms
+- Parallel **merge sort** and **quicksort** with `task` and a depth cutoff.
+- Parallel **prefix sum** with `scan`.
+- Parallel **BFS** on a graph.
+- Compare with `std::sort`.
 
-### ML-4. Կոնվոլյուցիոն շերտ (CNN)
-- Ուղղակի կոնվոլյուցիա vs im2col + GEMM։
-- Զուգահեռացում ըստ batch-ի և ըստ ալիքների (channels)։
+### 5. Blocked Cholesky / LU factorization with task dependencies (shows modern features)
+- Each matrix block becomes a task with `depend(in:…) depend(out:…)`.
+- Shows how dependency-graph (DAG) scheduling works, the same model used by libraries such as PLASMA.
+- **Extra:** use `taskgraph` (6.0) to replay the graph, and compare.
 
-### ML-5. K-means կլաստերացում
-- Կետերի կլաստերներին վերագրումը `parallel for`-ով, կենտրոնների թարմացումը `reduction`-ով։
-- Պարզ, բայց դասական և հեշտ վիզուալիզացվող։
+### 6. Mandelbrot / Julia fractals
+- Simple, but shows **load imbalance** very well: compare `static`, `dynamic` and `guided`.
+- A good starter project.
+
+### 7. Image processing pipeline
+- Blur, edge detection (Sobel), histogram equalization.
+- `reduction` for the histogram, `simd` for the filters, tasks for a pipeline over several images.
+
+### 8. Monte Carlo simulation (π, option pricing, particle transport)
+- Thread-safe random numbers (one generator per thread).
+- `reduction`, weak and strong scaling.
+
+---
+
+## Machine learning (ML) projects with OpenMP
+
+Most ML computation is matrix multiplication and the same operation repeated over lots of data, so it parallelizes very well.
+
+### ML-1. Neural network from scratch in C/C++ (MNIST digit recognition) (recommended)
+- Multilayer perceptron (MLP): forward pass, backpropagation, SGD.
+- Matrix multiplication with `parallel for collapse(2)` + `simd`.
+- Batch samples are split across threads, and gradients are summed with `reduction`.
+- **Result:** an accuracy chart and training speedup for 1–N threads.
+- **Extra:** `target` on the GPU.
+
+### ML-2. Small Transformer / GPT inference in C (most current topic)
+- Text generation with a small language model (a few million parameters).
+- Parallelize matmul and the attention heads.
+- Measure **tokens/sec** with 1, 2, 4, 8 threads.
+- Open-source projects show that plain C + OpenMP is enough to run small LLMs.
+
+### ML-3. Matrix multiplication (GEMM) optimization
+- The "heart" of all ML.
+- Step by step: naive → loop reordering → blocking (`tile`) → `simd` → OpenMP.
+- Compare with OpenBLAS and compute GFLOPS.
+
+### ML-4. Convolutional layer (CNN)
+- Direct convolution vs im2col + GEMM.
+- Parallelize over the batch and over channels.
+
+### ML-5. K-means clustering
+- Assigning points to clusters with `parallel for`, updating centers with `reduction`.
+- Simple, classic and easy to visualize.
 
 ### ML-6. Random Forest
-- Յուրաքանչյուր ծառը մշակվում է որպես առանձին `task`։
-- Լավ է ցույց տալիս առաջադրանքների (task) զուգահեռությունը։
+- Each tree is built as a separate `task`.
+- Shows task parallelism well.
 
-### ML-7. KNN դասակարգիչ
-- Հեռավորությունների հաշվարկ `parallel for` + `simd`-ով, top-k ընտրություն։
+### ML-7. KNN classifier
+- Distance computation with `parallel for` + `simd`, top-k selection.
 
-### ML-8. Hogwild! — առանց կողպեքների (lock-free) զուգահեռ SGD
-- Հոսքերը թարմացնում են ընդհանուր կշիռները առանց սինքրոնիզացիայի։
-- Հետազոտական թեմա. համեմատեք ճշտությունը և արագությունը `atomic`/`critical` տարբերակների հետ։
+### ML-8. Hogwild! — lock-free parallel SGD
+- Threads update shared weights without synchronization.
+- Research topic: compare accuracy and speed with `atomic`/`critical` versions.
 
-**Առաջարկ ML-ի համար.** **ML-1**՝ եթե ուզում եք ամբողջական և հասկանալի նախագիծ, կամ **ML-2**՝ եթե ուզում եք ամենաարդիական թեման։
+**ML recommendation:** **ML-1** for a complete, easy-to-follow project, or **ML-2** for the most current topic.
 
 ---
 
-## Ինչ պետք է պարունակի լավ հաշվետվությունը
-1. Նախ հաջորդական (serial) տարբերակ՝ ստուգված ճշտությամբ։
-2. OpenMP տարբերակ՝ նույն արդյունքով, ինչ հաջորդականը։
-3. **Արագացում = T_serial / T_parallel** և **արդյունավետություն = արագացում / հոսքերի քանակ**՝ գրաֆիկով 1–N հոսքերի համար։
-4. `schedule` տեսակների և chunk չափերի համեմատություն։
-5. **Ամդալի օրենքի**, false sharing-ի և բեռի անհավասար բաշխման քննարկում։
-6. (Լրացուցիչ) CPU-ի և GPU-ի համեմատություն։
+## What a good report should contain
+1. A serial version first, checked for correctness.
+2. An OpenMP version with the same result as the serial one.
+3. **Speedup = T_serial / T_parallel** and **efficiency = speedup / threads**, with a chart for 1–N threads.
+4. A comparison of `schedule` kinds and chunk sizes.
+5. A discussion of **Amdahl's law**, false sharing and load imbalance.
+6. (Extra) A CPU vs GPU comparison.
 
-## Ինչպես կոմպիլյացնել
+## How to compile
 ```bash
-gcc -O3 -fopenmp main.c -o app        # GCC (Windows-ում՝ MSYS2 / MinGW)
+gcc -O3 -fopenmp main.c -o app        # GCC (on Windows: MSYS2 / MinGW)
 clang -O3 -fopenmp main.c -o app      # Clang
 OMP_NUM_THREADS=8 ./app
 ```
-Visual Studio-ում OpenMP-ի նոր աջակցության համար օգտագործեք `/openmp:llvm` (սովորական `/openmp`-ն աջակցում է միայն 2.0 տարբերակը)։
+In Visual Studio use `/openmp:llvm` for newer OpenMP support (plain `/openmp` supports only version 2.0).
 
-**Իմ առաջարկը.** **#1 (ray tracer)**՝ տեսողական էֆեկտի համար, կամ **#5 (Cholesky առաջադրանքներով)**՝ ժամանակակից OpenMP-ն ցույց տալու համար։
+**My recommendation:** **#1 (ray tracer)** for visual impact, or **#5 (Cholesky with tasks)** to show modern OpenMP.
