@@ -9,7 +9,9 @@ task-based parallel merge sort. Each parallel programming concept is isolated in
 experiment, measured, and explained. Every parallel result is checked to be bit-for-bit
 identical to the single-thread result.
 
-![Before and after](results/figures/10_before_after.png)
+| Noisy input (impulse noise) | Denoised: parallel median filter, 12 threads |
+|---|---|
+| ![Noisy input](images/lena_noisy.png) | ![Denoised with the median filter](images/lena_denoised_median.png) |
 
 ---
 
@@ -213,8 +215,8 @@ loops read neighbours without bounds checks.
 | Method | Idea | Cost per pixel | Parallelization |
 |---|---|---|---|
 | **Gaussian** | Weighted average of the neighbourhood, weights fall off with distance. Separable: one horizontal and one vertical 1D pass. | 2 x (2r+1) | Both passes inside one `parallel` region, two `omp for` loops separated by the implicit barrier; `simd` reduction in the kernel |
-| **Median** | Sort the 3x3 window, take the middle value. Removes impulse noise and keeps edges. | sort of 9 values | `parallel` + `omp for`; each thread owns its window buffer, so there is no allocation in the loop and no sharing |
-| **Adaptive median** | Window grows from 3x3 up to 7x7 until its median is not an impulse; non-impulse pixels are kept unchanged. | varies with local noise | `schedule(runtime)` + `nowait`, per-thread timing; used for the scheduling experiment |
+| **Median** | Sort the 3x3 window with merge sort, take the middle value. Removes impulse noise and keeps edges. | merge sort of 9 values | `parallel` + `omp for`; each thread owns its window buffer, so there is no allocation in the loop and no sharing |
+| **Adaptive median** | Window grows from 3x3 up to 7x7 (each window sorted with merge sort) until its median is not an impulse; non-impulse pixels are kept unchanged. | varies with local noise | `schedule(runtime)` + `nowait`, per-thread timing; used for the scheduling experiment |
 | **Bilateral** | Weighted average where weights fall off with distance **and** with brightness difference, so edges stay sharp. | 7x7 = 49 exponentials | `parallel for collapse(2)`, `simd` reduction over each window row |
 | **Non-Local Means** | Average with pixels whose surrounding 5x5 patch looks similar, anywhere in a 15x15 search window. | 225 x 25 = 5,625 operations | `parallel for collapse(2) schedule(runtime)`, `simd` reduction for the patch distance |
 
@@ -240,7 +242,7 @@ recursive **parallel merge sort** built on OpenMP tasks:
 merge_sort_rec(a, tmp, 0, n, depth, min_task);
 
 void merge_sort_rec(...) {
-    if (n <= 32) { insertion_sort(...); return; }
+    if (n <= 32) { merge_sort_serial(...); return; }   // small piece: no new tasks
     if (depth > 0 && n >= min_task) {
         #pragma omp task           // the two halves are independent
         merge_sort_rec(left half);
@@ -252,14 +254,17 @@ void merge_sort_rec(...) {
 }
 ```
 
-The recursion depth limit gives about four tasks per thread. Small subarrays (32 values or fewer)
-are finished with insertion sort. The final merge of the whole array always runs on one thread,
-which bounds the achievable speedup (Amdahl's law). The task granularity experiment varies the
-minimum task size to show this trade-off.
+The recursion depth limit gives 64 pieces on 12 threads (about five per thread). Small subarrays
+(32 values or fewer) are finished with the serial, bottom-up merge sort, without creating new
+tasks. The final merge of the whole array always runs on one thread, which bounds the achievable
+speedup (Amdahl's law). The task granularity experiment varies the minimum task size to show this
+trade-off.
 
-The median filter offers three sorting strategies for each window: insertion sort, serial merge
-sort, and `std::nth_element`. The program times all three for window sizes from 3x3 to 11x11;
-for small windows the simple insertion sort is the fastest.
+**One sorting algorithm.** The whole project uses only merge sort: the serial bottom-up version
+sorts each median and adaptive-median window (9 to 49 values), and the parallel task-based version
+sorts the large arrays (noise estimation, the sorting benchmark). Note that the median filter is
+**not** parallelized through the sort: a 9-value sort is far too small to split into tasks. It is
+parallelized over the image rows, and each thread sorts its own windows serially.
 
 ### Reproducible noise
 
@@ -361,59 +366,52 @@ background load.
 
 ### Denoising quality
 
-![All methods](results/figures/01_denoising_subplots.png)
-
 | Method | Impulse noise (Lena, 512x512) | Time, 12 threads |
 |---|---|---|
 | Gaussian | noise is blurred but not removed | 3 ms |
-| **Median** | **noise removed, edges kept** | **22 ms** |
-| Adaptive median | partly removed: it detects only extreme (black or white) impulses, while this image has random-valued impulses | 13 ms |
-| Bilateral | noise mostly kept: impulses are treated as edges | 32 ms |
-| Non-Local Means | noise mostly kept: impulses are treated as image detail | 461 ms |
+| **Median** | **noise removed, edges kept** | **18 ms** |
+| Adaptive median | partly removed: it detects only extreme (black or white) impulses, while this image has random-valued impulses | 11 ms |
+| Bilateral | noise mostly kept: impulses are treated as edges | 16 ms |
+| Non-Local Means | noise mostly kept: impulses are treated as image detail | 403 ms |
 
 **Conclusion:** the right algorithm depends on the kind of noise. For impulse noise the median
 filter wins; for Gaussian noise (synthetic image, sigma = 0.1) NLM is clearly the best
 (PSNR 20.4 dB to 32.5 dB, SSIM 0.30 to 0.93).
 
-![Zoomed detail](results/figures/02_denoising_zoom.png)
-
 ### Strong scaling
-
-![Strong scaling](results/figures/03_strong_scaling.png)
 
 | Method | 1 thread | 12 threads | Speedup | Efficiency | Karp-Flatt e | Identical to 1 thread |
 |---|---|---|---|---|---|---|
-| Gaussian | 4.0 ms | 2.4 ms | 1.68x | 14% | 0.56 | yes |
-| Median | 28.1 ms | 6.7 ms | 4.21x | 35% | 0.17 | yes |
-| Adaptive median | 28.9 ms | 7.1 ms | 4.09x | 34% | 0.18 | yes |
-| Bilateral | 72.3 ms | 17.3 ms | 4.17x | 35% | 0.17 | yes |
-| Non-Local Means | 2007 ms | 364 ms | **5.51x** | 46% | **0.11** | yes |
-| Merge sort (4M values) | 473 ms | 152 ms | 3.11x | 26% | 0.26 | yes |
+| Gaussian | 5.1 ms | 3.2 ms | 1.61x | 13% | 0.59 | yes |
+| Median | 62.9 ms | 17.9 ms | 3.52x | 29% | 0.22 | yes |
+| Adaptive median | 61.7 ms | 10.7 ms | 5.79x | 48% | 0.10 | yes |
+| Bilateral | 89.1 ms | 15.8 ms | 5.63x | 47% | 0.10 | yes |
+| Non-Local Means | 2380 ms | 403 ms | **5.90x** | 49% | **0.09** | yes |
+| Merge sort (4M values) | 690 ms | 182 ms | 3.80x | 32% | 0.20 | yes |
 
 Observations:
 
 - **More work per pixel scales better.** NLM does about 5,600 operations per pixel; the cost of
   starting threads and the barrier is negligible next to that.
-- **Too little work does not scale.** The Gaussian filter takes 4 ms in total. On 4 to 8 threads
+- **Too little work does not scale.** The Gaussian filter takes 5 ms in total. On 4 to 8 threads
   it is barely faster than on one, because the fork/join overhead and memory bandwidth dominate.
   Not every loop is worth parallelizing.
-- **The serial merge limits merge sort.** Its Karp-Flatt value is the largest (0.26) because the
-  final merge of the whole array runs on one thread.
+- **The serial merge limits merge sort.** Its Karp-Flatt value (0.20) is one of the largest
+  because the final merge of the whole array runs on one thread. The median filter (0.22) is
+  limited by memory traffic: each thread copies and sorts many tiny windows.
 - **All parallel outputs are bit-for-bit identical** to the 1-thread outputs.
 
 ### Parallel programming experiments
-
-![All experiments](results/figures/09_all_experiments.png)
 
 #### 1. Data race
 
 | Version | Time | Counted | Lost updates | Result |
 |---|---|---|---|---|
-| Serial | 2.2 ms | 4,194,304 | 0 | correct |
-| Parallel, no protection | 29.5 ms | 3,146,283 | **1,048,021 (25%)** | **wrong** |
-| `critical` | 3,499 ms | 4,194,304 | 0 | correct, 1,575x slower than serial |
-| `atomic` | 26.6 ms | 4,194,304 | 0 | correct, 12x slower than serial |
-| **Private copies + merge** | **0.46 ms** | 4,194,304 | 0 | **correct, 4.9x faster than serial** |
+| Serial | 2.9 ms | 4,194,304 | 0 | correct |
+| Parallel, no protection | 38.3 ms | 3,289,322 | **904,982 (22%)** | **wrong** |
+| `critical` | 2,213 ms | 4,194,304 | 0 | correct, 752x slower than serial |
+| `atomic` | 58.9 ms | 4,194,304 | 0 | correct, 20x slower than serial |
+| **Private copies + merge** | **0.52 ms** | 4,194,304 | 0 | **correct, 5.6x faster than serial** |
 
 The unprotected version is both wrong and slower than the serial one, because all threads fight
 over the same 256 counters. `critical` and `atomic` fix correctness but serialize the threads.
@@ -424,9 +422,9 @@ correct and fast.
 
 | Version | Time | Relative to padded |
 |---|---|---|
-| a) Counters side by side | 36.5 ms | **3.2x slower** |
-| b) Each counter on its own cache line | 11.5 ms | 1.0x |
-| c) `reduction` | 8.2 ms | 0.7x |
+| a) Counters side by side | 42.6 ms | **3.6x slower** |
+| b) Each counter on its own cache line | 11.9 ms | 1.0x |
+| c) `reduction` | 10.0 ms | 0.8x |
 
 The code of a) and b) is identical; the only difference is 56 bytes of padding per counter.
 All three versions give the correct sum: false sharing costs performance, not correctness.
@@ -435,47 +433,47 @@ All three versions give the correct sum: false sharing costs performance, not co
 
 | Schedule | Time | Speedup | Busiest thread | Idlest thread | max/avg |
 |---|---|---|---|---|---|
-| `static` | 39.7 ms | 3.95x | 36.2 ms | **4.4 ms** | **1.56** |
-| `static,1` | 32.9 ms | 4.76x | 29.6 ms | 16.8 ms | 1.19 |
-| `dynamic,1` | **25.8 ms** | **6.09x** | 22.6 ms | 22.2 ms | **1.01** |
-| `dynamic,16` | 29.5 ms | 5.31x | 25.7 ms | 19.7 ms | 1.14 |
-| `guided` | 26.4 ms | 5.93x | 23.3 ms | 22.8 ms | 1.02 |
+| `static` | 86.4 ms | 5.18x | 82.3 ms | **36.9 ms** | **1.30** |
+| `static,1` | 78.7 ms | 5.68x | 74.5 ms | 54.4 ms | 1.13 |
+| `dynamic,1` | 72.9 ms | 6.13x | 69.2 ms | 67.6 ms | **1.00** |
+| `dynamic,16` | **71.4 ms** | **6.27x** | 67.4 ms | 54.1 ms | 1.09 |
+| `guided` | 72.3 ms | 6.18x | 67.5 ms | 66.4 ms | 1.01 |
 
 With `static`, each thread gets one contiguous block of rows. The thread with the top (clean)
-rows finishes after 4.4 ms and then sits idle, while the thread with the bottom (noisy) rows works
-for 36.2 ms. `dynamic` and `guided` hand out rows on demand and balance the load almost perfectly
-(max/avg close to 1.0), which gives a 1.5x faster run with the same code. All schedules produce the
+rows finishes after 36.9 ms and then sits idle, while the thread with the bottom (noisy) rows works
+for 82.3 ms. `dynamic` and `guided` hand out rows on demand and balance the load almost perfectly
+(max/avg close to 1.0), which gives a 1.2x faster run with the same code. All schedules produce the
 same output image.
 
-`dynamic,1` and `guided` are close; which one is faster varies between runs. `dynamic,1` has the
-most scheduling overhead per row, `guided` the least, so on a cheaper loop `guided` usually wins.
+`dynamic,1`, `dynamic,16` and `guided` are within 2% of each other; which one is fastest varies
+between runs. `dynamic,1` has the most scheduling overhead per row, `guided` the least.
 
 #### 4. Task granularity
 
 | Minimum task size | Tasks created | Time | Speedup |
 |---|---|---|---|
-| no tasks (serial) | 0 | 506 ms | 1.00x |
-| 2,097,152 | 6 | 236 ms | 2.14x |
-| 1,048,576 | 14 | 149 ms | 3.40x |
-| 65,536 | 254 | 133 ms | 3.79x |
-| 256 | 65,534 | **132 ms** | **3.84x** |
-| 64 | 262,142 | 152 ms | 3.34x |
+| no tasks (serial) | 0 | 676 ms | 1.00x |
+| 2,097,152 | 6 | 278 ms | 2.43x |
+| 1,048,576 | 14 | 187 ms | 3.61x |
+| 65,536 | 254 | **155 ms** | **4.35x** |
+| 256 | 65,534 | 169 ms | 3.99x |
+| 64 | 262,142 | 183 ms | 3.70x |
 
 - **Too few tasks:** 6 tasks cannot keep 12 threads busy.
 - **Too many tasks:** with 262,142 tiny tasks, creating and scheduling them costs more than the
   sorting they do, and the speedup drops again.
-- **The ceiling:** around 3.8x, because the last merge steps (the full array, then its two halves)
+- **The ceiling:** around 4x, because the last merge steps (the full array, then its two halves)
   run on one or two threads no matter how the work is split.
 
 #### 5. Weak scaling
 
 | Threads | Image | Pixels per thread | Time | Weak efficiency |
 |---|---|---|---|---|
-| 1 | 256x256 | 65,536 | 474 ms | 100% |
-| 2 | 362x362 | 65,522 | 544 ms | 87% |
-| 4 | 512x512 | 65,536 | 677 ms | 70% |
-| 8 | 724x724 | 65,522 | 862 ms | 55% |
-| 12 | 887x887 | 65,564 | 1,094 ms | 43% |
+| 1 | 256x256 | 65,536 | 585 ms | 100% |
+| 2 | 362x362 | 65,522 | 638 ms | 92% |
+| 4 | 512x512 | 65,536 | 886 ms | 66% |
+| 8 | 724x724 | 65,522 | 1,044 ms | 56% |
+| 12 | 887x887 | 65,564 | 1,203 ms | 49% |
 
 Ideally the time would stay constant. It grows because beyond 2 threads the threads either share
 a physical performance core (hyper-threading) or run on the slower efficiency cores. A thread is
@@ -507,13 +505,13 @@ denoising/
 |-- src/
 |   |-- main.cpp           command line, denoising run, strong-scaling benchmark
 |   |-- filters.cpp/.hpp   the five denoisers, noise estimation, PSNR, SSIM
-|   |-- sorting.cpp/.hpp   insertion sort, serial merge sort, parallel merge sort (tasks)
+|   |-- sorting.cpp/.hpp   merge sort: serial (bottom-up) and parallel (tasks)
 |   |-- experiments.cpp/.hpp  the five parallel programming experiments
 |   |-- omp_utils.hpp      timing (best of N), schedule parsing, thread counts
 |   |-- noise.hpp          reproducible Gaussian and salt-and-pepper noise (hash-based)
 |   `-- image.hpp          image type, BMP/PGM input and output, synthetic test image
-|-- results/figures/       generated charts and images (committed)
-|-- lena_impulse_noise.png noisy input image
+|-- images/               noisy input and denoised result shown in this README
+|-- lena_impulse_noise.png noisy input image (used by the commands above)
 |-- build.bat              Windows build script (MSVC)
 |-- CMakeLists.txt         cross-platform build
 |-- make_figures.py        runs everything and draws all figures
@@ -524,7 +522,7 @@ denoising/
 
 ## Output files
 
-`results/figures/` (committed to the repository):
+`results/figures/` (generated locally by `make_figures.py`, not committed):
 
 | File | Content |
 |---|---|

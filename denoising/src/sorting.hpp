@@ -3,9 +3,10 @@
 #include <cstddef>
 #include <vector>
 
-// Small, serial sorts for one median-filter window (9 to a few hundred values).
-void insertion_sort(float* a, size_t n);
-void merge_sort_serial(float* a, float* tmp, size_t n);  // bottom-up, needs tmp of size n
+// The project uses ONE sorting algorithm: merge sort.
+// Serial version, for one median-filter window (9 to 49 values) and for the
+// small pieces at the bottom of the parallel recursion. Bottom-up, needs tmp of size n.
+void merge_sort_serial(float* a, float* tmp, size_t n);
 
 // Parallel merge sort with OpenMP tasks.
 // depth = how many recursion levels create tasks (2^depth leaf pieces).

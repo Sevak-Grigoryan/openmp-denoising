@@ -4,11 +4,9 @@
 
 #include "image.hpp"
 
-enum class SortKind { Insertion, Merge, NthElement };
-
 // Denoisers
 Image gaussian_filter(const Image& in, float sigma);
-Image median_filter(const Image& in, int radius, SortKind kind = SortKind::Insertion);
+Image median_filter(const Image& in, int radius);  // windows sorted with merge sort
 Image adaptive_median_filter(const Image& in, int max_radius, std::vector<double>* thread_times = nullptr);
 Image bilateral_filter(const Image& in, int radius, float sigma_space, float sigma_range);
 Image nlm_filter(const Image& in, int patch_radius, int search_radius, float h, float noise_sigma);

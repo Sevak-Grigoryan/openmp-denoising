@@ -1,20 +1,8 @@
-// sorting.cpp — insertion sort, serial merge sort, parallel merge sort with tasks
+// sorting.cpp — merge sort: serial (bottom-up) and parallel (OpenMP tasks)
 #include "sorting.hpp"
 
 #include <algorithm>
 #include <atomic>
-
-void insertion_sort(float* a, size_t n) {
-    for (size_t i = 1; i < n; ++i) {
-        const float v = a[i];
-        size_t j = i;
-        while (j > 0 && a[j - 1] > v) {
-            a[j] = a[j - 1];
-            --j;
-        }
-        a[j] = v;
-    }
-}
 
 // Bottom-up merge sort: merge runs of width 1, 2, 4, ... without recursion.
 void merge_sort_serial(float* a, float* tmp, size_t n) {
@@ -33,13 +21,13 @@ void merge_sort_serial(float* a, float* tmp, size_t n) {
 
 namespace {
 
-constexpr size_t kInsertionCutoff = 32;
+constexpr size_t kSerialCutoff = 32;  // below this, no more recursion: serial merge sort
 std::atomic<size_t> g_tasks{0};
 
 void merge_sort_rec(float* a, float* tmp, size_t lo, size_t hi, int depth, size_t min_task) {
     const size_t n = hi - lo;
-    if (n <= kInsertionCutoff) {
-        insertion_sort(a + lo, n);
+    if (n <= kSerialCutoff) {
+        merge_sort_serial(a + lo, tmp + lo, n);
         return;
     }
     const size_t mid = lo + n / 2;

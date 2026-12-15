@@ -83,7 +83,7 @@ Image gaussian_filter(const Image& in, float sigma) {
 // Parallel over pixels; each thread owns its window buffers, so there is no
 // allocation inside the loop and no sharing between threads.
 // ---------------------------------------------------------------------------
-Image median_filter(const Image& in, int radius, SortKind kind) {
+Image median_filter(const Image& in, int radius) {
     const int side = 2 * radius + 1;
     const size_t n = size_t(side) * side;
     const Padded p = pad_image(in, radius);
@@ -101,13 +101,7 @@ Image median_filter(const Image& in, int radius, SortKind kind) {
                     const float* row = p.ptr(x - radius, y + dy);
                     for (int dx = 0; dx < side; ++dx) win[c++] = row[dx];
                 }
-                switch (kind) {
-                    case SortKind::Insertion: insertion_sort(win.data(), n); break;
-                    case SortKind::Merge: merge_sort_serial(win.data(), tmp.data(), n); break;
-                    case SortKind::NthElement:  // partial sort: only finds the middle element
-                        std::nth_element(win.begin(), win.begin() + n / 2, win.end());
-                        break;
-                }
+                merge_sort_serial(win.data(), tmp.data(), n);
                 out.at(x, y) = win[n / 2];
             }
         }
@@ -134,7 +128,7 @@ Image adaptive_median_filter(const Image& in, int max_radius, std::vector<double
     #pragma omp parallel
     {
         const double t0 = omp_get_wtime();
-        std::vector<float> win(size_t(max_side) * max_side);
+        std::vector<float> win(size_t(max_side) * max_side), tmp(win.size());  // private to each thread
 
         #pragma omp for schedule(runtime) nowait  // nowait: measure each thread's own work
         for (int y = 0; y < H; ++y) {
@@ -147,7 +141,7 @@ Image adaptive_median_filter(const Image& in, int max_radius, std::vector<double
                         const float* row = p.ptr(x - r, y + dy);
                         for (int dx = 0; dx <= 2 * r; ++dx) win[c++] = row[dx];
                     }
-                    insertion_sort(win.data(), c);
+                    merge_sort_serial(win.data(), tmp.data(), c);
                     const float zmin = win[0], zmed = win[c / 2], zmax = win[c - 1];
                     result = zmed;
                     if (zmin == zmax) break;                       // flat window

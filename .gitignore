@@ -12,9 +12,15 @@ out/
 *.pdb
 *.ilk
 
-# Generated results: keep only the figures (shown in the README)
-denoising/results/*
-!denoising/results/figures/
+# Generated results (rebuild with: python make_figures.py ...)
+denoising/results/
+
+# Course materials kept only locally: presentation, report, exported files
+presentation/
+report/
+*.pdf
+*.mp4
+*.pptx
 
 # Python
 __pycache__/

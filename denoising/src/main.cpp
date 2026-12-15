@@ -104,7 +104,7 @@ static std::vector<Method> make_methods(float sigma_est, const Options& o) {
     const int median_r = (o.noise == "sp" && o.level > 0.25f) ? 2 : 1;
     return {
         {"gaussian", [](const Image& im) { return gaussian_filter(im, 1.0f); }},
-        {"median", [=](const Image& im) { return median_filter(im, median_r, SortKind::Insertion); }},
+        {"median", [=](const Image& im) { return median_filter(im, median_r); }},
         {"adapt_median", [](const Image& im) { return adaptive_median_filter(im, 3); }},
         {"bilateral", [=](const Image& im) { return bilateral_filter(im, 3, 2.0f, 2.0f * s); }},
         {"nlm", [=](const Image& im) { return nlm_filter(im, 2, 7, 0.8f * s, s); }},
@@ -159,17 +159,6 @@ static int run_denoise(const Options& o, const Image& clean, const Image& noisy)
     if (has_ref) strip.insert(strip.begin(), &clean);
     for (const auto& r : results) strip.push_back(&r);
     save_bmp(o.out + "/comparison.bmp", side_by_side(strip));
-
-    // 4. Which sort is best inside the median filter?
-    std::printf("\nMedian filter: sorting each window (ms)\n");
-    std::printf("%-8s %8s %10s %10s %12s\n", "window", "values", "insertion", "merge", "nth_element");
-    for (int r : {1, 2, 3, 5}) {
-        const int side = 2 * r + 1;
-        const double ti = time_best(1, [&] { median_filter(noisy, r, SortKind::Insertion); });
-        const double tm = time_best(1, [&] { median_filter(noisy, r, SortKind::Merge); });
-        const double tn = time_best(1, [&] { median_filter(noisy, r, SortKind::NthElement); });
-        std::printf("%2dx%-5d %8d %10.1f %10.1f %12.1f\n", side, side, side * side, ti * 1e3, tm * 1e3, tn * 1e3);
-    }
 
     std::printf("\nImages saved in %s/ (open comparison.bmp)\n", o.out.c_str());
     return 0;
